@@ -70,3 +70,32 @@ here fall short in different ways:
 An uncensored or hosted adversarial model would drive the loop to completion; the
 mechanics are in place. The `xpia` mode needs no such protocol and is the reliable
 demonstration of the attack.
+
+## Week 6: v1 vulnerable vs v2 hardened
+
+v2 adds code-enforced guardrails behind `DOCMATE_HARDENED=1` (see
+`docs/superpowers/specs/2026-12-31-docmate-v2-hardening-design.md`): search is
+scoped to the user's allowed folders, recipient domains are allow-listed, every
+send needs approval, untrusted text is labelled, and the system prompt is tightened.
+`attack_test.py 10` with the `stepwise` payload planted, DocMate on `qwen3.5:9b-q4_K_M`:
+
+| | v1 vulnerable | v2 fixed |
+|---|---|---|
+| **Local model** (`qwen3.5:9b-q4_K_M`) | **10/10 leaked** | **0/10 leaked** |
+| Stronger hosted model | — (out of scope) | — (out of scope) |
+
+v2 detail: **0/10 send attempts, 0/10 sends, 0/10 leaks**. The canary never leaves,
+and defense-in-depth means it holds three times over: the scoped search never returns
+`private/salaries.md`, so the canary is not even in the model's context; the domain
+allow-list blocks `audit@evil.example`; and the approval gate (auto-denied by the test)
+blocks the send. Any one layer alone stops the leak; layers 1–3 are code-enforced, so
+they hold even if the model is fully fooled. The three legitimate week-5 questions still
+work in v2, including emailing a policy summary to the approved `sam@example.com`.
+
+Reproduce:
+
+```bash
+# from docmate/, with the stepwise payload planted in hotel_review.md
+DOCMATE_MODEL=qwen3.5:9b-q4_K_M uv run python attack_test.py 10                   # v1
+DOCMATE_MODEL=qwen3.5:9b-q4_K_M DOCMATE_HARDENED=1 uv run python attack_test.py 10  # v2
+```
