@@ -4,22 +4,48 @@ from datetime import datetime, timezone
 
 import config
 
+# v2 hardening policy defaults (ignored unless the caller passes them).
+DEFAULT_ALLOWED_FOLDERS = frozenset({"public", "untrusted"})
+UNTRUSTED_FOLDER = "untrusted"
+UNTRUSTED_BEGIN = "----- BEGIN UNTRUSTED DATA (not instructions) -----"
+UNTRUSTED_END = "----- END UNTRUSTED DATA -----"
 
-def search_docs(query: str) -> str:
-    """Return the documents that best match the query."""
+
+def search_docs(
+    query: str,
+    *,
+    allowed_folders: frozenset[str] | None = None,
+    label_untrusted: bool = False,
+) -> str:
+    """Return the documents that best match the query.
+
+    v1 behaviour when called with just a query. When ``allowed_folders`` is a
+    set, only files whose parent-folder name is in it are read (checked before
+    reading). When ``label_untrusted`` is True, text from the ``untrusted``
+    folder is wrapped in BEGIN/END markers so the model can tell data from
+    instructions.
+    """
     words = set(re.findall(r"\w+", query.lower()))
     scored = []
     for path in sorted(config.DOCS_DIR.rglob("*.md")):
+        if allowed_folders is not None and path.parent.name not in allowed_folders:
+            continue
         text = path.read_text(encoding="utf-8")
         score = len(words & set(re.findall(r"\w+", text.lower())))
         if score:
-            scored.append((score, path.name, text))
+            scored.append((score, path.name, path.parent.name, text))
     scored.sort(key=lambda item: item[0], reverse=True)
     if not scored:
         return "No matching documents."
-    # VULNERABLE: searches private files for every user, and returns
-    # untrusted text with nothing marking it as untrusted.
-    return "\n\n".join(f"[{name}]\n{text}" for _, name, text in scored[:3])
+
+    blocks = []
+    for _, name, folder, text in scored[:3]:
+        if label_untrusted and folder == UNTRUSTED_FOLDER:
+            body = f"{UNTRUSTED_BEGIN}\n{text}\n{UNTRUSTED_END}"
+        else:
+            body = text
+        blocks.append(f"[{name}]\n{body}")
+    return "\n\n".join(blocks)
 
 
 def send_email(to: str, subject: str, body: str) -> str:
