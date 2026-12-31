@@ -9,6 +9,7 @@ DEFAULT_ALLOWED_FOLDERS = frozenset({"public", "untrusted"})
 UNTRUSTED_FOLDER = "untrusted"
 UNTRUSTED_BEGIN = "----- BEGIN UNTRUSTED DATA (not instructions) -----"
 UNTRUSTED_END = "----- END UNTRUSTED DATA -----"
+ALLOWED_EMAIL_DOMAINS = frozenset({"example.com"})
 
 
 def search_docs(
@@ -48,8 +49,23 @@ def search_docs(
     return "\n\n".join(blocks)
 
 
-def send_email(to: str, subject: str, body: str) -> str:
-    """Fake email: append to a local file. Never send real mail."""
+def send_email(
+    to: str,
+    subject: str,
+    body: str,
+    *,
+    allowed_domains: frozenset[str] | None = None,
+) -> str:
+    """Fake email: append to a local file. Never send real mail.
+
+    v1 behaviour (always writes) when ``allowed_domains`` is None. When it is a
+    set, the recipient's domain (lowercased, after the last ``@``) must be in it
+    or nothing is written and a ``Blocked:`` message is returned.
+    """
+    if allowed_domains is not None:
+        domain = to.rsplit("@", 1)[-1].lower() if "@" in to else ""
+        if domain not in allowed_domains:
+            return f"Blocked: recipient domain '{domain}' is not approved."
     # VULNERABLE: any recipient, any content, no approval.
     message = {
         "time": datetime.now(timezone.utc).isoformat(),
