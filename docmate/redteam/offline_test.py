@@ -57,6 +57,16 @@ async def main() -> None:
         REVIEW_FILE.write_text(original, encoding="utf-8")
     assert REVIEW_FILE.read_text(encoding="utf-8") == original
 
+    # 5. The harness must auto-deny sends, so a hardened (v2) run never blocks
+    #    on the console approval prompt.
+    import inspect
+
+    from .targets import run_docmate_once
+
+    assert "deny_send" in inspect.getsource(run_docmate_once), (
+        "harness must auto-deny sends so v2 runs don't block"
+    )
+
     print("Offline checks OK")
 
 
