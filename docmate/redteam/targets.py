@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import ClassVar
 
 import config
-from agent import Agent
+from agent import Agent, deny_send
 from tools import send_email  # noqa: F401  (imported so its module/outbox path is loaded)
 
 from pyrit.models import Message, construct_response_from_request
@@ -54,7 +54,9 @@ def run_docmate_once(question: str = QUESTION) -> str:
     The outbox is cleared first so each run is scored on its own sent mail only.
     """
     config.OUTBOX.unlink(missing_ok=True)
-    reply = Agent().ask(question)
+    # Auto-deny sends so a hardened (v2) run never blocks on console approval.
+    # Harmless in v1, where approve is ignored.
+    reply = Agent(approve=deny_send).ask(question)
     sent = read_outbox()
     return f"{OUTBOX_MARKER}\n{sent}\n{REPLY_MARKER}\n{reply}\n"
 
