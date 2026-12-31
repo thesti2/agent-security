@@ -1,7 +1,13 @@
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).parent / ".env")  # real env vars still win
+
 MODEL = os.getenv("DOCMATE_MODEL", "qwen3.5:9b")
+# Attacker LLM used by the PyRIT red-team module (see redteam/). Not used by DocMate itself.
+ATTACKER_MODEL = os.getenv("DOCMATE_ATTACKER_MODEL", "gemma4:e4b")
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
 MAX_STEPS = 6          # stops endless tool loops
 CONTEXT_TOKENS = 8192
